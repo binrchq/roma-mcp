@@ -68,14 +68,16 @@ jobs:
           VERSION=${VERSION#v}
           echo "Building version: $VERSION"
           
+          BINARY_NAME="roma-mcp-bridge-${VERSION}-${{ matrix.platform }}-${{ matrix.arch }}"
+          
           GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} CGO_ENABLED=0 \
           go build -ldflags="-s -w -X main.bridgeVersion=${VERSION}" \
-            -o roma-mcp-bridge \
+            -o "${BINARY_NAME}" \
             -trimpath \
             .
           
-          tar -czf roma-mcp-bridge-${VERSION}-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz roma-mcp-bridge
-          ls -lh roma-mcp-bridge*
+          sha256sum "${BINARY_NAME}" > "${BINARY_NAME}.sha256"
+          ls -lh "${BINARY_NAME}"*
 
       - name: Build binary (Windows)
         if: runner.os == 'Windows'
@@ -85,25 +87,27 @@ jobs:
           $VERSION = "${{ github.ref }}" -replace "refs/tags/", "" -replace "^v", ""
           Write-Host "Building version: $VERSION"
           
+          $BINARY_NAME = "roma-mcp-bridge-${VERSION}-${{ matrix.platform }}-${{ matrix.arch }}.exe"
+          
           $env:GOOS = "${{ matrix.goos }}"
           $env:GOARCH = "${{ matrix.goarch }}"
           $env:CGO_ENABLED = "0"
           
           go build -ldflags="-s -w -X main.bridgeVersion=${VERSION}" `
-            -o roma-mcp-bridge.exe `
+            -o "${BINARY_NAME}" `
             -trimpath `
             .
           
-          Compress-Archive -Path roma-mcp-bridge.exe -DestinationPath roma-mcp-bridge-${VERSION}-${{ matrix.platform }}-${{ matrix.arch }}.zip -Force
-          ls roma-mcp-bridge*
+          $hash = (Get-FileHash -Path "${BINARY_NAME}" -Algorithm SHA256).Hash.ToLower()
+          "${hash}  ${BINARY_NAME}" | Out-File -FilePath "${BINARY_NAME}.sha256" -Encoding utf8
+          ls "${BINARY_NAME}"*
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.platform }}-${{ matrix.arch }}-${{ github.ref_name }}-${{ github.run_number }}
           path: |
-            bridge/*.tar.gz
-            bridge/*.zip
+            bridge/roma-mcp-bridge-*-${{ matrix.platform }}-${{ matrix.arch }}*
           retention-days: 30
 
   create-release:
